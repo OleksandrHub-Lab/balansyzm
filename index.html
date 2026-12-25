@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Балансизм. Філософія свободи</title>
+  <title>Балансизм. Свобода в межах</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/literata@5/400.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/literata@5/400-italic.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/literata@5/600.css">
@@ -94,6 +94,17 @@
 
     a {
       color: inherit;
+    }
+
+    figure {
+      margin-bottom: 0.75em;
+    }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: calc(var(--page-height) * 0.5);
+      object-fit: contain;
     }
 
     .title .content,
@@ -236,6 +247,9 @@
         const items = block.split('\n').map(line => `<li>${formatText(line.slice(2))}</li>`);
         return createElement('ul', items.join(''));
       }
+
+      const image = block.match(/^!\[(.*)\]\((.+)\)$/);
+      if (image) return createElement('figure', `<img src="knyha/${image[2]}" alt="${image[1]}">`);
 
       return createElement('p', formatText(block));
     }

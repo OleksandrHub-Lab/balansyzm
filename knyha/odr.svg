@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 420" width="400" height="420" font-family="Literata, Georgia, serif" font-size="14" fill="#2b261f">
+<rect width="400" height="420" fill="#f6f0e2"/>
+<polygon points="60,320 260,320 260,220 60,70" fill="#8a5a2b" fill-opacity="0.18"/>
+<g stroke="#2b261f" stroke-width="1.5"><path d="M60 370H375M60 370V30" fill="none"/><path d="M367 366l8 4-8 4M56 38l4-8 4 8" fill="none"/></g>
+<g stroke="#8a5a2b" stroke-width="2" stroke-dasharray="6 4"><path d="M60 70L360 295"/><path d="M260 370V60"/><path d="M60 320H360"/></g>
+<g text-anchor="middle"><text x="60" y="388">0</text><text x="260" y="388">4</text><text x="42" y="325">1</text><text x="42" y="75">6</text></g>
+<text x="370" y="410" text-anchor="end">навчання, год</text>
+<text x="68" y="36">відпочинок, год</text>
+<g font-size="13" fill="#8a5a2b"><text x="92" y="80">час: разом 6 год</text><text x="268" y="68">уважність</text><text x="268" y="338">потреба у відпочинку</text></g>
+<text x="140" y="270" font-size="22" font-weight="600" text-anchor="middle">ОДР</text>
+<g stroke="#1f5c57" stroke-width="3" fill="none"><path d="M130 225L206 187"/><path d="M192 185L206 187L198 199"/></g>
+<text x="150" y="182" fill="#1f5c57" font-weight="600">вектор</text>
+<circle cx="260" cy="220" r="6" fill="#1f5c57"/>
+<text x="270" y="212" font-size="13">4 і 2</text>
+</svg>
