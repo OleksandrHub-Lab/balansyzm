@@ -118,6 +118,11 @@
       font-size: 2.5em;
     }
 
+    .back small {
+      margin-top: 3em;
+      opacity: 0.7;
+    }
+
     nav {
       display: flex;
       gap: 12px;
@@ -284,6 +289,16 @@
       return page;
     }
 
+    function createBackCover(license) {
+      const page = createPage('cover back');
+      page.firstChild.append(
+        createElement('h2', 'Балансизм'),
+        createElement('p', '<em>Баланс шукають знову щоразу, коли все змінюється.</em>'),
+        createElement('small', formatText(license))
+      );
+      return page;
+    }
+
     function splitIntoPages() {
       pages = [];
       const chapters = [];
@@ -303,7 +318,9 @@
 
       let needNewPage = true;
 
-      for (const block of blocks.slice(coverSize)) {
+      const license = blocks.find(block => block.startsWith('©'));
+
+      for (const block of blocks.slice(coverSize).filter(block => block !== license)) {
         if (block === '---') {
           needNewPage = true;
           continue;
@@ -337,27 +354,36 @@
 
       pages.splice(1, 0, createContentsPage(chapters));
 
+      const innerPagesCount = pages.length - 1;
+      if (pagesOnScreen === 2 && innerPagesCount % 2 === 1) {
+        pages.push(createPage(''));
+      }
+
       pages.forEach((item, index) => {
         if (index === 0) return;
         const number = createElement('div', index);
         number.className = 'number';
         item.append(number);
       });
+
+      pages.push(createBackCover(license));
     }
     // #endregion
 
     // #region Screen
     function showPages() {
-      if (pagesOnScreen === 2 && currentPage % 2 === 1) {
+      const lastPage = pages.length - 1;
+      const isClosed = currentPage === 0 || currentPage === lastPage;
+
+      if (!isClosed && pagesOnScreen === 2 && currentPage % 2 === 0) {
         currentPage -= 1;
       }
 
-      book.replaceChildren(...pages.slice(currentPage, currentPage + pagesOnScreen));
+      const visibleCount = isClosed ? 1 : pagesOnScreen;
+      book.replaceChildren(...pages.slice(currentPage, currentPage + visibleCount));
 
       previousButton.disabled = currentPage === 0;
-      nextButton.disabled = currentPage + pagesOnScreen >= pages.length;
-
-      localStorage.setItem('currentPage', currentPage);
+      nextButton.disabled = currentPage === lastPage;
     }
 
     function openPage(index) {
@@ -383,12 +409,12 @@
 
       if (direction === 1) {
         await rotatePage(book.lastChild, 0, -90, 'left');
-        currentPage += pagesOnScreen;
+        currentPage += book.children.length;
         showPages();
         await rotatePage(book.firstChild, 90, 0, 'right');
       } else {
         await rotatePage(book.firstChild, 0, 90, 'right');
-        currentPage -= pagesOnScreen;
+        currentPage -= 1;
         showPages();
         await rotatePage(book.lastChild, -90, 0, 'left');
       }
@@ -440,7 +466,6 @@
       const text = await response.text();
 
       blocks = text.replace(/\r/g, '').trim().split(/\n{2,}/);
-      currentPage = Number(localStorage.getItem('currentPage'));
 
       await document.fonts.ready;
       buildBook();
