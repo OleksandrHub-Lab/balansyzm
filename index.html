@@ -461,9 +461,20 @@
       showPages();
     }
 
+    async function loadText(path) {
+      const response = await fetch(path);
+      return response.text();
+    }
+
+    async function loadBook() {
+      const list = await loadText('knyha/zmist.txt');
+      const names = list.split('\n').map(name => name.trim()).filter(Boolean);
+      const chapters = await Promise.all(names.map(name => loadText(`knyha/${name}`)));
+      return chapters.join('\n\n');
+    }
+
     async function start() {
-      const response = await fetch('README.md');
-      const text = await response.text();
+      const text = await loadBook();
 
       blocks = text.replace(/\r/g, '').trim().split(/\n{2,}/);
 
