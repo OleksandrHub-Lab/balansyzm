@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Балансизм. Філософія свободи</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/literata@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/literata@5/400-italic.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/literata@5/600.css">
+<style>
+:root{--paper:#f6f0e2;--ink:#2b261f;--accent:#8a5a2b;--desk:#1d2426;--w:340px;--h:560px;--fs:15px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:radial-gradient(circle at 50% 30%,#33403f,var(--desk) 70%);font-family:Literata,Georgia,serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:hidden}
+#book{position:relative;width:var(--w);height:var(--h);perspective:2200px;touch-action:none;user-select:none}
+#book.spread{width:calc(var(--w)*2)}
+.page{position:absolute;top:0;width:var(--w);height:var(--h);background:var(--paper);padding:30px 28px 46px;font-size:var(--fs);line-height:1.55;box-shadow:0 18px 40px #0007;overflow:hidden;backface-visibility:hidden}
+.left{left:0;border-radius:6px 0 0 6px;background-image:linear-gradient(270deg,#0002,#0000 9%)}
+.right{right:0;border-radius:0 6px 6px 0;background-image:linear-gradient(90deg,#0002,#0000 9%)}
+.content{height:100%;overflow:hidden;hyphens:auto}
+.num{position:absolute;bottom:16px;left:0;right:0;text-align:center;font-size:12px;color:var(--accent)}
+.sheet{position:absolute;top:0;width:var(--w);height:var(--h);transform-style:preserve-3d;transition:transform .75s cubic-bezier(.4,.1,.2,1);z-index:5}
+.sheet .page{left:0;right:auto}
+.sheet .back{transform:rotateY(180deg)}
+h1,h2,h3{color:var(--accent);font-weight:600;line-height:1.25}
+h2{font-size:1.45em;margin-bottom:.8em}
+h3{font-size:1em;margin:1em 0 .6em;text-transform:uppercase;letter-spacing:.08em}
+p,ul,blockquote{margin-bottom:.75em}
+ul{padding-left:1.2em}
+blockquote{border-left:3px solid var(--accent);padding-left:12px;font-style:italic}
+a{color:var(--accent)}
+.center .content{display:flex;flex-direction:column;justify-content:center;text-align:center}
+.center h1{font-size:2em}
+.cover{background:#24383a!important;color:#f0e6cf}
+.cover h1,.cover h2{color:#e2c48d}
+.cover h1{font-size:2.5em;margin-bottom:.3em}
+.cover h2{font-weight:400;font-style:italic;font-size:1.3em}
+nav{display:flex;gap:12px;align-items:center}
+button,select{font:inherit;font-size:14px;background:#ffffff14;color:#f0e6cf;border:1px solid #ffffff30;border-radius:20px;padding:7px 16px;cursor:pointer}
+select{max-width:46vw}
+option{color:#000}
+button:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+</style>
+</head>
+<body>
+<div id="book"></div>
+<nav><button id="prev" aria-label="Попередня">←</button><select id="toc" aria-label="Зміст"></select><button id="next" aria-label="Наступна">→</button></nav>
+<script>
+// #region markdown
+const inline = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+  .replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')
+  .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+  .replace(/\*(.+?)\*/g,'<em>$1</em>');
+const toBlocks = md => md.replace(/\r/g,'').split(/\n{2,}/).map(b => b.trim()).filter(Boolean).map(b => {
+  const heading = b.match(/^(#{1,3}) (.*)/);
+  if (heading) return {tag:'h'+heading[1].length, html:inline(heading[2])};
+  if (b === '---') return {tag:'hr'};
+  if (b.startsWith('> ')) return {tag:'blockquote', html:inline(b.slice(2))};
+  if (b.startsWith('- ')) return {tag:'ul', html:b.split('\n').map(l => '<li>'+inline(l.slice(2))+'</li>').join('')};
+  return {tag:'p', html:inline(b)};
+});
+// #endregion
+
+// #region pagination
+const book = document.getElementById('book');
+const toc = document.getElementById('toc');
+let pages = [], chapters = [], at = 0, busy = false, spread = false;
+
+const size = () => {
+  const availableH = innerHeight - 80;
+  spread = innerWidth > 760 && innerWidth > availableH;
+  const h = Math.min(availableH, 820);
+  const w = Math.min(spread ? innerWidth / 2 - 24 : innerWidth - 16, h * 0.7);
+  const root = document.documentElement.style;
+  root.setProperty('--w', Math.floor(w)+'px');
+  root.setProperty('--h', Math.floor(h)+'px');
+  root.setProperty('--fs', Math.max(14, Math.min(18, w / 26))+'px');
+  book.className = spread ? 'spread' : '';
+};
+
+const element = block => {
+  const el = document.createElement(block.tag);
+  el.innerHTML = block.html;
+  return el;
+};
+
+const cut = (source, start, end) => {
+  const clone = source.cloneNode(true);
+  const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
+  let index = 0, node;
+  while ((node = walker.nextNode())) {
+    node.textContent = (node.textContent.match(/\s*\S+\s*|\s+/g) || []).filter(() => { const keep = index >= start && index < end; index++; return keep; }).join('');
+  }
+  clone.querySelectorAll('em,strong').forEach(e => e.textContent || e.remove());
+  return clone;
+};
+
+const paginate = blocks => {
+  const probe = document.createElement('div');
+  probe.className = 'page right';
+  probe.style.visibility = 'hidden';
+  probe.innerHTML = '<div class="content"></div>';
+  book.append(probe);
+  const box = probe.firstChild;
+  const over = () => box.scrollHeight > box.clientHeight + 1;
+  pages = []; chapters = [];
+  const flush = (kind = '') => {
+    if (box.childNodes.length) pages.push({kind, html:box.innerHTML});
+    box.innerHTML = '';
+  };
+  const firstBreak = blocks.findIndex((b, i) => i > 2 && b.tag === 'h2');
+  chapters.push({title:'Обкладинка', page:0});
+  blocks.slice(0, firstBreak).forEach(b => box.append(element(b)));
+  flush('cover center');
+  for (let i = firstBreak; i < blocks.length; i++) {
+    const block = blocks[i];
+    if (block.tag === 'hr') { flush(); continue; }
+    if (block.tag === 'h1') {
+      flush();
+      chapters.push({title:block.html, page:pages.length});
+      box.append(element(block));
+      flush('center');
+      continue;
+    }
+    if (block.tag === 'h2') {
+      flush();
+      chapters.push({title:block.html, page:pages.length});
+    }
+    let el = element(block);
+    box.append(el);
+    while (over()) {
+      el.remove();
+      const total = (el.textContent.match(/\s*\S+\s*/g) || []).length;
+      let low = 0, high = total;
+      if (el.tagName === 'P' || el.tagName === 'BLOCKQUOTE') {
+        while (low < high) {
+          const mid = Math.ceil((low + high) / 2);
+          const part = cut(el, 0, mid);
+          box.append(part);
+          over() ? high = mid - 1 : low = mid;
+          part.remove();
+        }
+      }
+      if (low > 7 && total - low > 4) {
+        box.append(cut(el, 0, low));
+        el = cut(el, low, Infinity);
+        flush();
+      } else {
+        const last = box.lastElementChild;
+        const carry = last && (/^H[23]$/.test(last.tagName) || (last.children.length === 1 && last.firstElementChild.tagName === 'STRONG' && last.textContent === last.firstElementChild.textContent)) ? last : null;
+        if (!box.childNodes.length) { box.append(el); break; }
+        carry?.remove();
+        flush();
+        if (carry) box.append(carry);
+      }
+      box.append(el);
+    }
+  }
+  flush();
+  probe.remove();
+  toc.replaceChildren(...chapters.map(c => new Option(c.title.replace(/<[^>]+>/g,''), c.page)));
+};
+// #endregion
+
+// #region flipping
+const step = () => spread ? 2 : 1;
+const leftIndex = i => i % 2 ? i : i - 1;
+const make = (i, side) => {
+  const page = document.createElement('div');
+  const data = pages[i];
+  page.className = `page ${side} ${data?.kind || ''}`;
+  page.innerHTML = data ? `<div class="content">${data.html}</div>${i ? `<div class="num">${i}</div>` : ''}` : '';
+  if (!data) page.style.visibility = 'hidden';
+  return page;
+};
+const view = i => spread ? [make(leftIndex(i), 'left'), make(leftIndex(i)+1, 'right')] : [make(i, 'right')];
+const render = () => {
+  book.replaceChildren(...view(at));
+  const current = [...chapters].reverse().find(c => c.page <= (spread ? leftIndex(at)+1 : at));
+  toc.value = current ? current.page : 0;
+  prev.disabled = at <= 0;
+  next.disabled = (spread ? leftIndex(at)+2 : at+1) >= pages.length;
+  localStorageSave();
+};
+const localStorageSave = () => { try { localStorage.setItem('balansyzm-position', at / Math.max(1, pages.length)); } catch {} };
+
+const turn = direction => {
+  if (busy || (direction > 0 ? next : prev).disabled) return;
+  busy = true;
+  const from = at;
+  const to = spread
+    ? Math.max(0, (leftIndex(from) < 0 ? 0 : leftIndex(from)) + (direction > 0 ? (from === 0 ? 1 : 2) : -2))
+    : from + direction;
+  const sheet = document.createElement('div');
+  sheet.className = 'sheet';
+  const forward = direction > 0;
+  if (spread) {
+    const [oldL, oldR] = view(from), [newL, newR] = view(to);
+    const front = forward ? oldR : oldL, back = forward ? newL : newR;
+    front.classList.replace(forward ? 'right' : 'left', forward ? 'right' : 'left');
+    back.classList.add('back');
+    sheet.style[forward ? 'right' : 'left'] = '0';
+    sheet.style.transformOrigin = forward ? 'left center' : 'right center';
+    sheet.append(front, back);
+    book.replaceChildren(forward ? oldL : newL, forward ? newR : oldR, sheet);
+    requestAnimationFrame(() => requestAnimationFrame(() => sheet.style.transform = `rotateY(${forward ? -180 : 180}deg)`));
+  } else {
+    sheet.style.left = '0';
+    sheet.style.transformOrigin = 'left center';
+    sheet.append(make(forward ? from : to, 'right'));
+    book.replaceChildren(make(forward ? to : from, 'right'), sheet);
+    if (!forward) { sheet.style.transition = 'none'; sheet.style.transform = 'rotateY(-100deg)'; sheet.offsetWidth; sheet.style.transition = ''; }
+    requestAnimationFrame(() => requestAnimationFrame(() => sheet.style.transform = `rotateY(${forward ? -100 : 0}deg)`));
+  }
+  setTimeout(() => { at = to; busy = false; render(); }, 780);
+};
+
+prev.onclick = () => turn(-1);
+next.onclick = () => turn(1);
+toc.onchange = () => { at = +toc.value; render(); };
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); });
+let startX = null;
+book.onpointerdown = e => startX = e.clientX;
+book.onpointerup = e => {
+  if (startX === null || e.target.closest('a')) return;
+  const dx = e.clientX - startX;
+  const rect = book.getBoundingClientRect();
+  turn(Math.abs(dx) > 40 ? (dx < 0 ? 1 : -1) : (e.clientX > rect.left + rect.width / 2 ? 1 : -1));
+  startX = null;
+};
+// #endregion
+
+// #region start
+(async () => {
+  const markdown = window.BOOK ?? await (await fetch('README.md')).text();
+  const blocks = toBlocks(markdown);
+  const build = () => {
+    const progress = pages.length ? at / pages.length : (() => { try { return +localStorage.getItem('balansyzm-position') || 0; } catch { return 0; } })();
+    size();
+    book.replaceChildren();
+    paginate(blocks);
+    at = Math.min(pages.length - 1, Math.round(progress * pages.length));
+    render();
+  };
+  await Promise.race([Promise.all(['400','italic 400','600'].map(f => document.fonts.load(`${f} 16px Literata`, 'Бa'))), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
+  build();
+  let timer;
+  addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(build, 250); });
+})();
+// #endregion
+</script>
+</body>
+</html>
