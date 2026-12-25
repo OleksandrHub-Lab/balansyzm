@@ -123,9 +123,7 @@
       gap: 12px;
     }
 
-    button,
-    select {
-      max-width: 50vw;
+    nav button {
       padding: 7px 16px;
       border: 1px solid #fff3;
       border-radius: 20px;
@@ -133,6 +131,52 @@
       color: #f0e6cf;
       font: inherit;
       font-size: 14px;
+    }
+
+    .contents .content {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .contents h2 {
+      text-align: center;
+    }
+
+    .entry {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex: 0 1 30px;
+      padding-left: 14px;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-size: 0.92em;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .entry.main {
+      padding-left: 0;
+    }
+
+    .entry.part {
+      padding-left: 0;
+      align-items: flex-end;
+      flex-basis: 40px;
+      color: #8a5a2b;
+      font-weight: 600;
+    }
+
+    .entry i {
+      flex: 1;
+      min-width: 10px;
+      border-bottom: 2px dotted #8a5a2b66;
+    }
+
+    .entry:hover {
+      color: #8a5a2b;
     }
 
     button:disabled {
@@ -145,13 +189,13 @@
 
   <nav>
     <button id="previousButton" aria-label="Попередня">←</button>
-    <select id="contents" aria-label="Зміст"></select>
+    <button id="contentsButton">Зміст</button>
     <button id="nextButton" aria-label="Наступна">→</button>
   </nav>
 
   <script>
     const book = document.getElementById('book');
-    const contents = document.getElementById('contents');
+    const contentsButton = document.getElementById('contentsButton');
     const previousButton = document.getElementById('previousButton');
     const nextButton = document.getElementById('nextButton');
 
@@ -226,10 +270,25 @@
       return isHeading || isQuestion;
     }
 
+    function createContentsPage(chapters) {
+      const page = createPage('contents');
+      page.firstChild.append(createElement('h2', 'Зміст'));
+
+      for (const chapter of chapters) {
+        const entry = createElement('button', `<span>${chapter.title}</span><i></i><span>${chapter.page}</span>`);
+        entry.className = `entry ${chapter.level}`;
+        entry.addEventListener('click', () => openPage(chapter.page));
+        page.firstChild.append(entry);
+      }
+
+      return page;
+    }
+
     function splitIntoPages() {
       pages = [];
-      contents.innerHTML = '';
+      const chapters = [];
       let page = null;
+      let isInsidePart = false;
 
       function startPage(type = '') {
         page = createPage(type);
@@ -237,14 +296,9 @@
         book.replaceChildren(page);
       }
 
-      function addToContents(title) {
-        contents.add(new Option(title, pages.length - 1));
-      }
-
       const coverSize = blocks.findIndex((block, index) => index > 2 && block.startsWith('## '));
 
       startPage('cover');
-      addToContents('Обкладинка');
       blocks.slice(0, coverSize).forEach(block => page.firstChild.append(blockToElement(block)));
 
       let needNewPage = true;
@@ -273,11 +327,15 @@
         }
 
         if (isPartTitle || isChapterTitle) {
-          addToContents(element.textContent);
+          isInsidePart = isInsidePart || isPartTitle;
+          const level = isPartTitle ? 'part' : isInsidePart ? 'chapter' : 'main';
+          chapters.push({ title: element.textContent, page: pages.length, level });
         }
 
         needNewPage = isPartTitle;
       }
+
+      pages.splice(1, 0, createContentsPage(chapters));
 
       pages.forEach((item, index) => {
         if (index === 0) return;
@@ -299,10 +357,12 @@
       previousButton.disabled = currentPage === 0;
       nextButton.disabled = currentPage + pagesOnScreen >= pages.length;
 
-      const chapters = [...contents.options].filter(option => Number(option.value) < currentPage + pagesOnScreen);
-      contents.value = chapters.at(-1).value;
-
       localStorage.setItem('currentPage', currentPage);
+    }
+
+    function openPage(index) {
+      currentPage = index;
+      showPages();
     }
 
     function rotatePage(page, from, to, side) {
@@ -341,10 +401,7 @@
     nextButton.addEventListener('click', () => turnPage(1));
     previousButton.addEventListener('click', () => turnPage(-1));
 
-    contents.addEventListener('change', () => {
-      currentPage = Number(contents.value);
-      showPages();
-    });
+    contentsButton.addEventListener('click', () => openPage(1));
 
     document.addEventListener('keydown', event => {
       if (event.key === 'ArrowRight') turnPage(1);
@@ -362,7 +419,7 @@
       const bookMiddle = book.getBoundingClientRect().left + book.offsetWidth / 2;
       const isSwipe = Math.abs(distance) > 40;
 
-      if (event.target.tagName === 'A') return;
+      if (event.target.closest('a, button')) return;
       if (isSwipe) turnPage(distance < 0 ? 1 : -1);
       else turnPage(event.clientX > bookMiddle ? 1 : -1);
     });
