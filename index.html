@@ -74,6 +74,10 @@
       font-size: 1.45em;
     }
 
+    .page:not(.cover) .content > h2:not(:first-child) {
+      margin-top: 1em;
+    }
+
     h3 {
       font-size: 1.05em;
     }
@@ -285,9 +289,10 @@
       if (!element) return false;
 
       const isHeading = element.tagName === 'H2' || element.tagName === 'H3';
+      const isEpigraph = element.tagName === 'BLOCKQUOTE';
       const isQuestion = element.innerHTML.startsWith('<strong>') && element.innerHTML.endsWith('?</strong>');
 
-      return isHeading || isQuestion;
+      return isHeading || isEpigraph || isQuestion;
     }
 
     function createContentsPages(chapters) {
@@ -314,7 +319,7 @@
       startContentsPage();
 
       for (const chapter of chapters) {
-        const number = chapter.page + shift - 1;
+        const number = chapter.page + shift;
         const entry = createElement('button', `<span>${chapter.title}</span><i></i><span>${number}</span>`);
         entry.className = `entry ${chapter.level}`;
         entry.addEventListener('click', () => openPage(number));
@@ -372,15 +377,17 @@
         const isPartTitle = element.tagName === 'H1';
         const isChapterTitle = element.tagName === 'H2';
 
-        if (needNewPage || isPartTitle || isChapterTitle) {
+        if (needNewPage || isPartTitle || (isChapterTitle && !isInsidePart)) {
           startPage(isPartTitle ? 'title' : '');
         }
 
         page.firstChild.append(element);
 
         if (isOverflowing(page)) {
-          const previous = element.previousElementSibling;
-          const carried = mustStayWithNext(previous) ? [previous, element] : [element];
+          const carried = [element];
+          while (mustStayWithNext(carried[0].previousElementSibling)) {
+            carried.unshift(carried[0].previousElementSibling);
+          }
           startPage();
           page.firstChild.append(...carried);
         }
@@ -388,11 +395,15 @@
         if (isPartTitle || isChapterTitle) {
           isInsidePart = isInsidePart || isPartTitle;
           const level = isPartTitle ? 'part' : isInsidePart ? 'chapter' : 'main';
-          chapters.push({ title: element.textContent, page: pages.length, level });
+          chapters.push({ title: element.textContent, element, level });
         }
 
         needNewPage = isPartTitle;
       }
+
+      chapters.forEach(chapter => {
+        chapter.page = pages.findIndex(item => item.contains(chapter.element));
+      });
 
       pages.splice(1, 0, ...createContentsPages(chapters));
 
