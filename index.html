@@ -162,7 +162,8 @@
       display: flex;
       align-items: baseline;
       gap: 6px;
-      flex: 0 1 30px;
+      flex: 0 0 auto;
+      min-height: 30px;
       padding-left: 14px;
       border: 0;
       background: none;
@@ -180,7 +181,7 @@
     .entry.part {
       padding-left: 0;
       align-items: flex-end;
-      flex-basis: 40px;
+      min-height: 40px;
       color: #8a5a2b;
       font-weight: 600;
     }
@@ -289,18 +290,45 @@
       return isHeading || isQuestion;
     }
 
-    function createContentsPage(chapters) {
-      const page = createPage('contents');
-      page.firstChild.append(createElement('h2', 'Зміст'));
+    function createContentsPages(chapters) {
+      let contentsCount = 1;
 
-      for (const chapter of chapters) {
-        const entry = createElement('button', `<span>${chapter.title}</span><i></i><span>${chapter.page}</span>`);
-        entry.className = `entry ${chapter.level}`;
-        entry.addEventListener('click', () => openPage(chapter.page));
-        page.firstChild.append(entry);
+      while (true) {
+        const contentsPages = fillContentsPages(chapters, contentsCount);
+        if (contentsPages.length === contentsCount) return contentsPages;
+        contentsCount = contentsPages.length;
+      }
+    }
+
+    function fillContentsPages(chapters, shift) {
+      const contentsPages = [];
+      let page = null;
+
+      function startContentsPage() {
+        page = createPage('contents');
+        page.firstChild.append(createElement('h2', 'Зміст'));
+        contentsPages.push(page);
+        book.replaceChildren(page);
       }
 
-      return page;
+      startContentsPage();
+
+      for (const chapter of chapters) {
+        const number = chapter.page + shift - 1;
+        const entry = createElement('button', `<span>${chapter.title}</span><i></i><span>${number}</span>`);
+        entry.className = `entry ${chapter.level}`;
+        entry.addEventListener('click', () => openPage(number));
+        page.firstChild.append(entry);
+
+        if (isOverflowing(page)) {
+          const previous = entry.previousElementSibling;
+          const carried = previous.classList.contains('part') ? [previous, entry] : [entry];
+          startContentsPage();
+          page.firstChild.append(...carried);
+        }
+      }
+
+      return contentsPages;
     }
 
     function createBackCover(license) {
@@ -366,7 +394,7 @@
         needNewPage = isPartTitle;
       }
 
-      pages.splice(1, 0, createContentsPage(chapters));
+      pages.splice(1, 0, ...createContentsPages(chapters));
 
       const innerPagesCount = pages.length - 1;
       if (pagesOnScreen === 2 && innerPagesCount % 2 === 1) {
