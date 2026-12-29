@@ -450,18 +450,29 @@
 
     let touchStart = 0;
 
+    function isText(element) {
+      return !element.matches('.page, .content');
+    }
+
     book.addEventListener('pointerdown', event => {
       touchStart = event.clientX;
     });
 
     book.addEventListener('pointerup', event => {
-      const distance = event.clientX - touchStart;
-      const bookMiddle = book.getBoundingClientRect().left + book.offsetWidth / 2;
-      const isSwipe = Math.abs(distance) > 40;
+      if (window.getSelection().toString() || event.target.closest('a, button')) return;
 
-      if (event.target.closest('a, button')) return;
-      if (isSwipe) turnPage(distance < 0 ? 1 : -1);
-      else turnPage(event.clientX > bookMiddle ? 1 : -1);
+      const distance = event.clientX - touchStart;
+      const isSwipe = event.pointerType !== 'mouse' && Math.abs(distance) > 40;
+
+      if (isSwipe) {
+        turnPage(distance < 0 ? 1 : -1);
+        return;
+      }
+
+      if (Math.abs(distance) > 5 || isText(event.target)) return;
+
+      const bookMiddle = book.getBoundingClientRect().left + book.offsetWidth / 2;
+      turnPage(event.clientX > bookMiddle ? 1 : -1);
     });
 
     book.style.touchAction = 'pan-y';
