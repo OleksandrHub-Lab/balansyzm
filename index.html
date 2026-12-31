@@ -107,7 +107,7 @@
     figure img {
       display: block;
       width: 100%;
-      height: calc(var(--page-height) * 0.5);
+      height: calc(var(--page-height) * 0.34);
       object-fit: contain;
     }
 
@@ -351,11 +351,17 @@
       const chapters = [];
       let page = null;
       let isInsidePart = false;
+      let waitingFigure = null;
 
       function startPage(type = '') {
         page = createPage(type);
         pages.push(page);
         book.replaceChildren(page);
+
+        if (waitingFigure && !type) {
+          page.firstChild.append(waitingFigure);
+          waitingFigure = null;
+        }
       }
 
       const coverSize = blocks.findIndex((block, index) => index > 2 && block.startsWith('## '));
@@ -378,12 +384,16 @@
         const isChapterTitle = element.tagName === 'H2';
 
         if (needNewPage || isPartTitle || (isChapterTitle && !isInsidePart)) {
+          if (waitingFigure) startPage();
           startPage(isPartTitle ? 'title' : '');
         }
 
         page.firstChild.append(element);
 
-        if (isOverflowing(page)) {
+        if (isOverflowing(page) && element.tagName === 'FIGURE' && !waitingFigure) {
+          element.remove();
+          waitingFigure = element;
+        } else if (isOverflowing(page)) {
           const carried = [element];
           while (mustStayWithNext(carried[0].previousElementSibling)) {
             carried.unshift(carried[0].previousElementSibling);
@@ -400,6 +410,8 @@
 
         needNewPage = isPartTitle;
       }
+
+      if (waitingFigure) startPage();
 
       chapters.forEach(chapter => {
         chapter.page = pages.findIndex(item => item.contains(chapter.element));
